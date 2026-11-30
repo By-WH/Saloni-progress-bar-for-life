@@ -562,7 +562,7 @@
     void ov.offsetWidth; ov.classList.add('on');
     try { ov.focus({ preventScroll: true }); } catch (e) {}
 
-    var n = clamp(o.total || 6, 1, 28), blooms = [], designs = o.designs && o.designs.length ? o.designs : [0, 1, 2, 3, 4];
+    var n = clamp(o.total || 6, 1, 40), blooms = [], designs = o.designs && o.designs.length ? o.designs : [0, 1, 2, 3, 4];
     for (var i = 0; i < n; i++) blooms.push({ sprite: i % 4, t0: null, sway: rnd(0, TAU) });
     var leaves = [];
     for (i = 0; i < 26; i++) leaves.push({ a: (i + 0.5) / 26 * Math.PI, dir: i % 2 ? 1 : -1, side: (i % 4 < 2) ? 1 : -1, len: rnd(0.8, 1.25) });

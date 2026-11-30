@@ -14,7 +14,7 @@
   var own = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
 
   /* ---------- Storage on this phone ---------- */
-  var LS = { board: 'saloni-board-v2', out: 'saloni-outbox-v2', owner: 'saloni-owner-v2' };
+  var LS = { board: 'saloni-board-v2', out: 'saloni-outbox-v2', owner: 'saloni-owner-v2', key: 'saloni-key-v1', bid: 'saloni-bid-v1' };
   function lsGet(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
@@ -23,7 +23,8 @@
     line2: 'So proud of you.',
     line3: 'Every change on your list is part of your life now.',
     shout: 'YOU DID ITTTTTTTT',
-    from: ''
+    from: '',
+    goal: ''
   };
   var SAMPLES = [
     ['Mornings', 'A glass of water before coffee', 'One full glass, first thing.'],
@@ -53,14 +54,22 @@
     if (val === null || val === undefined) delete o[last]; else o[last] = val;
   }
 
-  var REMOTE = (CFG.db && CFG.board) ? String(CFG.db).replace(/\/+$/, '') + '/boards/' + encodeURIComponent(CFG.board) : '';
-  var cached = lsGet(LS.board, null);
-  var board = normalize(cached);
-  var outbox = REMOTE ? lsGet(LS.out, []) : [];
-  if (!Array.isArray(outbox)) outbox = [];
-  if (!REMOTE && !cached) {
-    SAMPLES.forEach(function (s, i) { board.changes['sample' + i] = { title: s[1], note: s[2], group: s[0], order: i, sample: true }; });
-    lsSet(LS.board, board);
+  // The list's place in the database is worked out from a secret key that is never in this code.
+  var DB = String(CFG.db || '').replace(/\/+$/, '');
+  var REMOTE = '', board = normalize(null), outbox = [];
+  function loadLocal(bid) {
+    if (bid && lsGet(LS.bid, '') !== bid) {       // a different list than last time: drop the old saved copy
+      try { localStorage.removeItem(LS.board); localStorage.removeItem(LS.out); } catch (e) {}
+      lsSet(LS.bid, bid);
+    }
+    var cached = lsGet(LS.board, null);
+    board = normalize(cached);
+    outbox = REMOTE ? lsGet(LS.out, []) : [];
+    if (!Array.isArray(outbox)) outbox = [];
+    if (!REMOTE && !cached) {
+      SAMPLES.forEach(function (s, i) { board.changes['sample' + i] = { title: s[1], note: s[2], group: s[0], order: i, sample: true }; });
+      lsSet(LS.board, board);
+    }
   }
 
   function write(path, val) {
@@ -208,6 +217,9 @@
     $('sample').hidden = !list.some(function (c) { return c.sample; });
     $('allDone').hidden = !TOTAL || d !== TOTAL;
     $('allDoneText').textContent = (TOTAL === 1 ? 'Your change is' : 'All ' + TOTAL + ' changes are') + ' part of your life now, ' + NAME + '.';
+    var goal = text().goal;
+    $('goal').hidden = !goal || !TOTAL;
+    $('goal').textContent = goal;
   }
   function refresh() {
     list = ordered(); TOTAL = list.length;
@@ -347,7 +359,7 @@
   }
   function editForm(c, idx) {
     var form = el('form', 'drow-form');
-    var t = field('e-title-' + c.id, 'The change', c.title, 140), n = field('e-note-' + c.id, 'Note (optional)', c.note, 200), g = field('e-group-' + c.id, 'Group (optional)', c.group, 40);
+    var t = field('e-title-' + c.id, 'The change', c.title, 220), n = field('e-note-' + c.id, 'Note (optional)', c.note, 200), g = field('e-group-' + c.id, 'Group (optional)', c.group, 40);
     t.input.required = true; g.input.setAttribute('list', 'groupList');
     form.appendChild(t.wrap); form.appendChild(n.wrap); form.appendChild(g.wrap);
     var row = el('div', 'row');
@@ -413,7 +425,7 @@
     });
   });
 
-  var TEXT_FIELDS = { line1: 'tLine1', line2: 'tLine2', line3: 'tLine3', shout: 'tShout', from: 'tFrom' };
+  var TEXT_FIELDS = { line1: 'tLine1', line2: 'tLine2', line3: 'tLine3', shout: 'tShout', from: 'tFrom', goal: 'tGoal' };
   function fillText() { var t = text(); Object.keys(TEXT_FIELDS).forEach(function (k) { $(TEXT_FIELDS[k]).value = t[k]; }); $('textSaved').hidden = true; }
   function readText() { var t = {}; Object.keys(TEXT_FIELDS).forEach(function (k) { t[k] = $(TEXT_FIELDS[k]).value.trim(); }); return t; }
   $('textForm').addEventListener('submit', function (e) {
@@ -445,12 +457,70 @@
   /* ---------- Boot ---------- */
   $('h1name').textContent = NAME + '’s';
   $('madeFor').textContent = 'Made for ' + NAME + ', with love.';
-  list = ordered(); TOTAL = list.length;
-  var bootDone = doneCount();
-  shownPct = TOTAL ? Math.round(bootDone / TOTAL * 100) : 0;
-  refresh();
-  connect();
-  flush();
-  if (location.hash === '#finale') setTimeout(playFinale, 700);
+  function start(bid) {
+    REMOTE = bid ? DB + '/boards/' + encodeURIComponent(bid) : '';
+    loadLocal(bid);
+    $('gate').hidden = true;
+    list = ordered(); TOTAL = list.length;
+    shownPct = TOTAL ? Math.round(doneCount() / TOTAL * 100) : 0;
+    lastSig = null;
+    refresh();
+    connect();
+    flush();
+    if (location.hash === '#finale') setTimeout(playFinale, 700);
+  }
+
+  /* ---------- The key: who may open this list ---------- */
+  function hashKey() { var m = /^#k-([a-z0-9-]{8,80})$/i.exec(location.hash); return m ? m[1].toLowerCase() : ''; }
+  function boardId(key) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode('saloni-board:' + key)).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 40);
+    });
+  }
+  // The home-screen copy of the app on iPhone has its own storage; this second place is often shared with the browser.
+  function vaultGet() {
+    try { return caches.open('saloni-key-v1').then(function (c) { return c.match('key'); }).then(function (r) { return r ? r.json() : null; }).catch(function () { return null; }); }
+    catch (e) { return Promise.resolve(null); }
+  }
+  function remember(key, bid) {
+    lsSet(LS.key, { key: key, bid: bid });
+    try { caches.open('saloni-key-v1').then(function (c) { return c.put('key', new Response(JSON.stringify({ key: key, bid: bid }))); }).catch(function () {}); } catch (e) {}
+  }
+  function tryKey(key) {   // resolves to the list id, or 'bad' (wrong key), or 'offline'
+    if (!window.crypto || !crypto.subtle) return Promise.resolve('offline');
+    return boardId(key).then(function (bid) {
+      return fetch(DB + '/boards/' + bid + '.json?shallow=true').then(function (r) {
+        return r.ok ? bid : (r.status === 401 || r.status === 403) ? 'bad' : 'offline';
+      }, function () { return 'offline'; });
+    });
+  }
+  function showGate(msg) {
+    $('gate').hidden = false;
+    $('gateErr').hidden = !msg; $('gateErr').textContent = msg || '';
+    $('gateGo').disabled = false;
+  }
+  function useKey(key) {
+    return tryKey(key).then(function (res) {
+      if (res === 'bad') { showGate('That key doesn’t match. Check it and try again.'); return; }
+      if (res === 'offline') { showGate('Couldn’t check the key. Make sure you’re online and try again.'); return; }
+      remember(key, res); start(res);
+    });
+  }
+  $('gateForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var key = $('gateInput').value.trim().toLowerCase().replace(/^.*#k-/, '').replace(/\s+/g, '');
+    if (key.length < 8) { showGate('That key looks too short.'); return; }
+    $('gateGo').disabled = true;
+    useKey(key);
+  });
+  function boot() {
+    if (!DB) { start(''); return; }
+    if (CFG.board) { start(CFG.board); return; }
+    var saved = lsGet(LS.key, null), fromLink = hashKey();
+    if (saved && saved.key && saved.bid && (!fromLink || fromLink === saved.key)) { start(saved.bid); return; }
+    if (fromLink) { useKey(fromLink); return; }
+    vaultGet().then(function (v) { if (v && v.key && v.bid) { lsSet(LS.key, v); start(v.bid); } else showGate(''); });
+  }
+  boot();
   window.addEventListener('hashchange', function () { if (location.hash === '#finale' && !FX.playing()) playFinale(); });
 })();

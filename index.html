@@ -150,6 +150,19 @@ main.wrap { padding-block: 1.25rem 2rem; display: grid; gap: 1.5rem; }
   font-size: 0.875rem; color: var(--muted);
 }
 .sample b { color: var(--ink); font-weight: 600; }
+.goal {
+  margin: 0; padding: 0.9rem 1rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+  font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; line-height: 1.3; text-wrap: balance;
+  font-variant-numeric: tabular-nums;
+}
+.gate {
+  position: fixed; inset: 0; z-index: 45; background: var(--bg); overflow-y: auto;
+  display: grid; align-content: center;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.gate .wrap { width: 100%; display: grid; gap: 1rem; padding-block: 2rem; }
+.gate h2 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.6rem; line-height: 1.15; }
+.gate p { margin: 0; color: var(--muted); }
 .empty {
   display: grid; gap: 0.35rem; padding: 2rem 1.25rem; text-align: center;
   border: 1px dashed var(--ring); border-radius: 18px;
@@ -360,11 +373,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 <!-- body:start -->
 <script>
 /* Settings. The list itself and the finale words are edited inside the app ("Edit list").
-   db + board: the shared database address and this list's private id. Empty = this phone only. */
+   db: the shared database address. Empty = this phone only.
+   Which list to open comes from a private key the person pastes in once; it is never stored in this code. */
 window.SALONI_CONFIG = {
   name: "Saloni",
-  db: "https://saloni-3bffc-default-rtdb.firebaseio.com",
-  board: "s861c97693c29b90f46db444b"
+  db: "https://saloni-3bffc-default-rtdb.firebaseio.com"
 };
 </script>
 
@@ -384,6 +397,7 @@ window.SALONI_CONFIG = {
 
 <main class="wrap">
   <p class="lede" id="lede">Tick a change once it’s truly part of your days. No rush. Every one you make sets a butterfly free.</p>
+  <p class="goal" id="goal" hidden></p>
   <p class="sample" id="sample" hidden><b>Sample list.</b> These are placeholders so you can try the app. Replace them from “Edit list” at the bottom.</p>
   <section class="alldone" id="allDone" hidden>
     <p id="allDoneText"></p>
@@ -401,6 +415,18 @@ window.SALONI_CONFIG = {
   <p id="netStatus" hidden></p>
   <button type="button" class="linkbtn" id="deskOpen">Edit list</button>
 </footer>
+
+<div class="gate" id="gate" hidden>
+  <div class="wrap">
+    <h2>This list is private.</h2>
+    <p>Paste the key you were sent to open it. You only do this once on this phone.</p>
+    <form class="card" id="gateForm">
+      <div class="field"><label for="gateInput">Your key</label><input id="gateInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
+      <p class="err" id="gateErr" hidden></p>
+      <div class="row"><button type="submit" class="btn primary" id="gateGo">Open my list</button></div>
+    </form>
+  </div>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"><strong id="toastHead"></strong><span id="toastSub"></span></div>
 
@@ -427,7 +453,7 @@ window.SALONI_CONFIG = {
       <section>
         <h3>Add a change</h3>
         <form class="card" id="addForm">
-          <div class="field"><label for="addTitle">The change</label><input id="addTitle" type="text" maxlength="140" required placeholder="A 20-minute walk, daily"></div>
+          <div class="field"><label for="addTitle">The change</label><input id="addTitle" type="text" maxlength="220" required placeholder="A 20-minute walk, daily"></div>
           <div class="field"><label for="addNote">Note (optional)</label><input id="addNote" type="text" maxlength="200" placeholder="A line of encouragement or detail"></div>
           <div class="field"><label for="addGroup">Group (optional)</label><input id="addGroup" type="text" maxlength="40" list="groupList" placeholder="Mornings"><datalist id="groupList"></datalist></div>
           <div class="row"><button type="submit" class="btn primary">Add change</button></div>
@@ -448,6 +474,7 @@ window.SALONI_CONFIG = {
           <div class="field"><label for="tLine3">Second line under her name</label><textarea id="tLine3" maxlength="220" rows="3"></textarea></div>
           <div class="field"><label for="tShout">The big shout</label><input id="tShout" type="text" maxlength="60"><p class="hint">End it with a repeated letter (like SSSSS) and those letters stream off the word.</p></div>
           <div class="field"><label for="tFrom">Sign-off name (optional)</label><input id="tFrom" type="text" maxlength="40"></div>
+          <div class="field"><label for="tGoal">Goal line above the list (optional)</label><input id="tGoal" type="text" maxlength="160"></div>
           <div class="row">
             <button type="submit" class="btn primary">Save words</button>
             <button type="button" class="btn" id="previewFinale">Play the finale</button>
