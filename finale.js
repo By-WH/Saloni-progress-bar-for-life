@@ -208,6 +208,7 @@
     }
     return s.icons[design];
   }
+  function paintButterfly(ctx, x, y, span, design, body) { drawButterfly(ctx, x, y, -Math.PI / 2, span, 1, design, 1, body || '#2A1330'); }
 
   /* ---------- Small particles ---------- */
   var PAGE = ['#D62A66', '#FF6F9F', '#F5A623', '#FFC857', '#8E5BD6', '#2FB6A3'];
@@ -778,6 +779,7 @@
     confetti: confetti,
     flyby: flyby,
     icon: icon,
+    paintButterfly: paintButterfly,
     release: function (x, y, design) { if (!calm) addFly({ x: x, y: y, mode: 'leave', design: design, span: 40, speed: 190 }); },
     play: play,
     stop: stop,
